@@ -3,6 +3,11 @@ name: Build APK
 on:
   workflow_dispatch:
 
+env:
+  UV_PYTHON: 3.12
+  PYTHONUTF8: 1
+  FLET_CLI_NO_RICH_OUTPUT: 1
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -27,7 +32,7 @@ jobs:
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
       - name: Build APK
-        run: yes | flet build apk --yes
+        run: flet build apk --yes
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
