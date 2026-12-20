@@ -1,32 +1,22 @@
-hdyf
-
 name: Build APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Install Flet and dependencies
-        run: |
-          pip install flet
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Install Flet
+        run: pip install flet
 
       - name: Build APK
         run: flet build apk --yes
