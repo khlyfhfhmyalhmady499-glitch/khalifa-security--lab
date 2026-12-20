@@ -1,0 +1,22 @@
+Pyproject
+ · TOML
+[project]
+name = "khalifa-security-lab"
+version = "1.0.0"
+description = "Educational security recon and assessment tool - no exploitation code"
+requires-python = ">=3.10"
+dependencies = ["flet"]
+ 
+[tool.flet]
+org = "com.khalifa"
+product = "Khalifa Security Lab"
+company = "Khalifa Alhamadi"
+copyright = "Copyright (C) 2026 Khalifa Alhamadi"
+ 
+[tool.flet.app]
+path = "src"
+ 
+[tool.flet.android.permission]
+"android.permission.INTERNET" = true
+"android.permission.ACCESS_NETWORK_STATE" = true
+ 
