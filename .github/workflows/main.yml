@@ -7,12 +7,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build with Flet
-        uses: flet-dev/flet-build-action@v1
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
-          target: apk
+          distribution: 'temurin'
+          java-version: '17'
 
-      - uses: actions/upload-artifact@v4
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Flet
+        run: pip install flet
+
+      - name: Build APK
+        run: flet build apk --yes --verbose
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: app-apk
           path: build/apk
