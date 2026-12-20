@@ -1,5 +1,3 @@
-Pyproject
- · TOML
 [project]
 name = "khalifa-security-lab"
 version = "1.0.0"
