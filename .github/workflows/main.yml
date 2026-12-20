@@ -7,6 +7,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -24,10 +29,12 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;34.0.0"
 
       - name: Install Flet
-        run: pip install flet
+        run: |
+          pip install flet
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
       - name: Build APK
-        run: flet build apk --yes --verbose
+        run: flet build apk -vv
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
