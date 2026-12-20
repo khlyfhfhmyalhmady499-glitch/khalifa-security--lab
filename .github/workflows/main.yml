@@ -1,43 +1,26 @@
 name: Build APK
-on: workflow_dispatch
+
+on:
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - name: Build app
+        id: build
+        uses: flet-dev/flet-build-action@v1
         with:
-          python-version: '3.12'
+          target: apk
+          runner-python-version: "3.14"
+          build-number: ${{ github.run_number }}
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install SDK packages
-        run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;34.0.0"
-
-      - name: Install Flet
-        run: |
-          pip install flet
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-
-      - name: Build APK
-        run: flet build apk -vv
-
-      - name: Upload APK
+      - name: Upload build archive
         uses: actions/upload-artifact@v4
         with:
-          name: app-apk
-          path: build/apk
+          path: ${{ steps.build.outputs.archive-path }}
+          archive: false
+          if-no-files-found: error
