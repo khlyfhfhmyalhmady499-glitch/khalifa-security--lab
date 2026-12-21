@@ -3,33 +3,42 @@ name: Build APK
 on:
   workflow_dispatch:
 
-env:
-  UV_PYTHON: 3.12
-  PYTHONUTF8: 1
-  FLET_CLI_NO_RICH_OUTPUT: 1
-
 jobs:
   build:
     runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
 
-      - name: Install Linux libraries for Flutter
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev mesa-utils clang cmake ninja-build pkg-config liblzma-dev
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install SDK packages and accept licenses
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;34.0.0"
+
       - name: Install Flet
         run: |
-          pip install --upgrade pip
           pip install flet
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Accept Android licenses
+        run: yes | flutter doctor --android-licenses || true
 
       - name: Build APK
         run: flet build apk --yes
