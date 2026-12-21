@@ -17,7 +17,6 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
- 
 import flet as ft
  
 APP_NAME = "مختبر خليفة الأمني"
