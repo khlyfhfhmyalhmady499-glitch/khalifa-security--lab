@@ -17,15 +17,16 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
+
 import flet as ft
- 
+
 APP_NAME = "مختبر خليفة الأمني"
 DESIGNER = "خليفة الحمادي"
 ITERATIONS = 200_000
 MAX_ATTEMPTS = 5
 LOCK_SECONDS = 60
 DB_PATH = os.path.join(os.getenv("FLET_APP_STORAGE_DATA", "."), "khalifa_lab.db")
- 
+
 GREEN = "#00ff66"
 GREEN_DIM = "#0a3d1f"
 BG = "#000000"
@@ -33,7 +34,7 @@ PANEL = "#060b06"
 DANGER = "#ff3b3b"
 WARN = "#ffb300"
 OK = "#00ff66"
- 
+
 COMMON_PORTS = {
     21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS",
     80: "HTTP", 110: "POP3", 143: "IMAP", 443: "HTTPS", 445: "SMB",
@@ -41,14 +42,14 @@ COMMON_PORTS = {
     5432: "PostgreSQL", 6379: "Redis", 8080: "HTTP-Alt", 8443: "HTTPS-Alt",
     27017: "MongoDB",
 }
- 
+
 SENSITIVE_PATHS = [
     "/.env", "/.git/config", "/.git/HEAD", "/wp-login.php", "/admin",
     "/.well-known/security.txt", "/phpinfo.php", "/backup.zip",
     "/.htaccess", "/config.php.bak", "/server-status", "/.DS_Store",
 ]
- 
- 
+
+
 # ==================== قاعدة البيانات ====================
 def db():
     con = sqlite3.connect(DB_PATH)
@@ -62,16 +63,16 @@ def db():
         id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, tool TEXT,
         target TEXT, summary TEXT, report TEXT, risk TEXT, created_at REAL NOT NULL)""")
     return con
- 
- 
+
+
 def hash_password(password, salt):
     return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS)
- 
- 
+
+
 def password_ok(pw):
     return len(pw) >= 8 and re.search(r"[A-Za-z]", pw) and re.search(r"\d", pw)
- 
- 
+
+
 def create_user(username, password):
     import secrets
     salt = secrets.token_bytes(16)
@@ -82,8 +83,8 @@ def create_user(username, password):
         return True
     except sqlite3.IntegrityError:
         return False
- 
- 
+
+
 def authenticate(username, password):
     username = username.lower()
     with db() as con:
@@ -106,36 +107,36 @@ def authenticate(username, password):
             return "locked", LOCK_SECONDS
         con.execute("UPDATE users SET failed=? WHERE username=?", (failed, username))
         return "bad", MAX_ATTEMPTS - failed
- 
- 
+
+
 def save_consent(username, target):
     with db() as con:
         con.execute("INSERT INTO consents(username, target, accepted_at) VALUES(?,?,?)",
                     (username, target, time.time()))
- 
- 
+
+
 def save_scan(username, tool, target, summary, report, risk):
     with db() as con:
         con.execute("""INSERT INTO scans(username, tool, target, summary, report, risk, created_at)
                       VALUES(?,?,?,?,?,?,?)""",
                     (username, tool, target, summary, report, risk, time.time()))
- 
- 
+
+
 def list_scans(username):
     with db() as con:
         return con.execute("""SELECT tool, target, summary, risk, created_at, report FROM scans
                               WHERE username=? ORDER BY created_at DESC LIMIT 100""",
                            (username,)).fetchall()
- 
- 
+
+
 # ==================== أدوات الفحص (استطلاع وتقييم فقط) ====================
 def normalize_host(target):
     t = target.strip()
     t = re.sub(r"^https?://", "", t)
     t = t.split("/")[0].split(":")[0]
     return t
- 
- 
+
+
 def scan_ports(host, ports=None, timeout=0.6):
     ports = ports or sorted(COMMON_PORTS)
     results = []
@@ -152,13 +153,13 @@ def scan_ports(host, ports=None, timeout=0.6):
         if open_:
             results.append({"port": p, "service": COMMON_PORTS.get(p, "غير معروف")})
     return results
- 
- 
+
+
 def risk_for_port(p):
     high = {21, 23, 445, 3389, 3306, 5432, 6379, 27017}
     return "عالٍ" if p in high else ("متوسط" if p in (22, 25, 3306) else "منخفض")
- 
- 
+
+
 def scan_headers(url):
     if not url.startswith("http"):
         url = "http://" + url
@@ -172,7 +173,7 @@ def scan_headers(url):
         headers = {k: v for k, v in e.headers.items()} if e.headers else {}
     except Exception as e:
         return {"error": str(e)}, []
- 
+
     checks = [
         ("Strict-Transport-Security", "عدم تفعيل HSTS يسمح بهجمات تخفيض الاتصال إلى HTTP", "عالٍ"),
         ("Content-Security-Policy", "غياب CSP يزيد خطر هجمات XSS", "عالٍ"),
@@ -195,8 +196,8 @@ def scan_headers(url):
         findings.append({"item": "كوكيز بدون علامة HttpOnly",
                          "desc": "يمكن لجافاسكريبت قراءة الكوكيز، ما يزيد خطر XSS", "risk": "متوسط"})
     return headers, findings
- 
- 
+
+
 def scan_tls(host, port=443):
     ctx = ssl.create_default_context()
     try:
@@ -206,7 +207,7 @@ def scan_tls(host, port=443):
                 cipher = ssock.cipher()
     except Exception as e:
         return {"error": str(e)}, []
- 
+
     findings = []
     not_after = cert.get("notAfter")
     days_left = None
@@ -227,8 +228,8 @@ def scan_tls(host, port=443):
     info = {"issuer": cert.get("issuer"), "subject": cert.get("subject"),
            "not_after": not_after, "days_left": days_left, "cipher": cipher}
     return info, findings
- 
- 
+
+
 def scan_dns(host):
     info = {}
     try:
@@ -242,8 +243,8 @@ def scan_dns(host):
     except socket.gaierror:
         pass
     return info
- 
- 
+
+
 def scan_sensitive_paths(url):
     if not url.startswith("http"):
         url = "http://" + url
@@ -262,8 +263,8 @@ def scan_sensitive_paths(url):
             risk = "عالٍ" if path in (".env", "/.git/config", "/.git/HEAD", "/backup.zip") else "متوسط"
             results.append({"path": path, "status": code, "risk": risk})
     return results
- 
- 
+
+
 # ==================== الواجهة ====================
 def main(page: ft.Page):
     page.title = APP_NAME
@@ -273,36 +274,36 @@ def main(page: ft.Page):
     page.scroll = ft.ScrollMode.AUTO
     page.fonts = {}
     session = {"user": None, "consented_targets": set()}
- 
+
     def mono(text, size=14, color=GREEN, weight=None, align=ft.TextAlign.RIGHT):
         return ft.Text(text, size=size, color=color, font_family="monospace",
                        weight=weight, text_align=align, rtl=True)
- 
+
     def body(*controls, scroll=True):
         page.clean()
         col = ft.Column(list(controls), spacing=14, horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                         scroll=ft.ScrollMode.AUTO if scroll else None)
         page.add(ft.Container(col, bgcolor=BG, padding=20, expand=True))
         page.update()
- 
+
     def field(label, password=False, **kw):
         return ft.TextField(label=label, password=password, can_reveal_password=password,
                             color=GREEN, label_style=ft.TextStyle(color="#4caf7d"),
                             border_color=GREEN_DIM, focused_border_color=GREEN,
                             cursor_color=GREEN, bgcolor=PANEL,
                             text_align=ft.TextAlign.RIGHT, **kw)
- 
+
     def panel(*controls):
         return ft.Container(ft.Column(list(controls), spacing=10), bgcolor=PANEL,
                             border=ft.border.all(1, GREEN_DIM), border_radius=10, padding=16)
- 
+
     def header(title):
         return ft.Column([
             ft.Row([ft.Icon(ft.Icons.LOCK, color=GREEN, size=40)], alignment=ft.MainAxisAlignment.CENTER),
             mono(title, 22, GREEN, ft.FontWeight.BOLD, ft.TextAlign.CENTER),
             mono(f"تصميم: {DESIGNER}", 12, "#4caf7d", align=ft.TextAlign.CENTER),
         ], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
- 
+
     # ---------- شاشة المطر الرقمي (البداية) ----------
     def splash():
         page.clean()
@@ -315,9 +316,11 @@ def main(page: ft.Page):
         sub_txt = mono(f"تصميم: {DESIGNER}", 13, "#4caf7d", align=ft.TextAlign.CENTER)
         page.add(ft.Container(ft.Column([rows, ft.Container(height=30), title_txt, sub_txt],
                                         horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                              bgcolor=BG, padding=24, expand=True, alignment=ft.alignment.center))
+                              bgcolor=BG, padding=24, expand=True,
+                              alignment=getattr(getattr(ft, "alignment", None), "center", None)
+                              or ft.Alignment(0, 0)))
         page.update()
- 
+
         async def animate():
             for _ in range(18):
                 for t in texts:
@@ -326,15 +329,15 @@ def main(page: ft.Page):
                 import asyncio
                 await asyncio.sleep(0.12)
             login_screen()
- 
+
         page.run_task(animate)
- 
+
     # ---------- تسجيل الدخول ----------
     def login_screen(note="", good=False):
         user = field("اسم المستخدم", autofocus=True)
         pw = field("كلمة المرور", True)
         msg = mono(note, 12, OK if good else DANGER, align=ft.TextAlign.CENTER)
- 
+
         async def submit(e):
             u = (user.value or "").strip()
             if not u or not pw.value:
@@ -352,19 +355,19 @@ def main(page: ft.Page):
                     msg.value = f"بيانات غير صحيحة. المحاولات المتبقية: {val}"
             pw.value = ""
             page.update()
- 
+
         body(header("تسجيل الدخول"), panel(user, pw, msg,
              ft.ElevatedButton("دخول", on_click=submit, color=BG, bgcolor=GREEN,
                                style=ft.ButtonStyle(text_style=ft.TextStyle(weight=ft.FontWeight.BOLD))),
              ft.TextButton("ليس لديك حساب؟ أنشئ واحداً", on_click=lambda e: register_screen(),
                           style=ft.ButtonStyle(color=GREEN))))
- 
+
     def register_screen():
         user = field("اسم المستخدم (حروف إنجليزية وأرقام)", autofocus=True)
         pw = field("كلمة المرور", True)
         pw2 = field("تأكيد كلمة المرور", True)
         msg = mono("", 12, DANGER, align=ft.TextAlign.CENTER)
- 
+
         async def submit(e):
             u, p, p2 = (user.value or "").strip(), pw.value or "", pw2.value or ""
             if not (u and p and p2):
@@ -380,12 +383,12 @@ def main(page: ft.Page):
             else:
                 return login_screen("تم إنشاء الحساب، سجّل الدخول الآن", good=True)
             page.update()
- 
+
         body(header("إنشاء حساب"), panel(user, pw, pw2, msg,
              ft.ElevatedButton("إنشاء حساب", on_click=submit, color=BG, bgcolor=GREEN),
              ft.TextButton("لديك حساب؟ سجّل الدخول", on_click=lambda e: login_screen(),
                           style=ft.ButtonStyle(color=GREEN))))
- 
+
     # ---------- بوابة الإقرار القانوني ----------
     def consent_gate():
         agree = ft.Checkbox(label="أقرّ بأنني أملك هذا النظام أو لديّ إذن كتابي صريح لفحصه، "
@@ -393,7 +396,7 @@ def main(page: ft.Page):
                            label_style=ft.TextStyle(color=GREEN, size=12), check_color=BG, active_color=GREEN)
         confirm = field("اكتب كلمة (أوافق) للمتابعة")
         msg = mono("", 12, DANGER, align=ft.TextAlign.CENTER)
- 
+
         def submit(e):
             if not agree.value:
                 msg.value = "يجب الموافقة على الإقرار أولاً"
@@ -402,14 +405,14 @@ def main(page: ft.Page):
             else:
                 return dashboard()
             page.update()
- 
+
         body(header("إقرار الاستخدام المسؤول"),
             panel(mono("هذه الأداة للأغراض التعليمية ولفحص الأنظمة التي تملكها أو "
                      "لديك إذن كتابي صريح لفحصها فقط. لا تستخدمها ضد أي نظام لا تملكه.",
                      13, "#4caf7d"),
                  agree, confirm, msg,
                  ft.ElevatedButton("متابعة", on_click=submit, color=BG, bgcolor=GREEN)))
- 
+
     # ---------- لوحة التحكم ----------
     def dashboard():
         tools = [
@@ -429,12 +432,12 @@ def main(page: ft.Page):
             *buttons,
             ft.TextButton("تسجيل الخروج", on_click=lambda e: (session.update(user=None), login_screen()),
                          style=ft.ButtonStyle(color=DANGER)))
- 
+
     def target_input_screen(title, on_run):
         target = field("الهدف (IP أو نطاق، مثال: 127.0.0.1)", autofocus=True)
         status = mono("", 12, "#4caf7d", align=ft.TextAlign.CENTER)
         progress = ft.ProgressRing(color=GREEN, visible=False, width=24, height=24)
- 
+
         async def run(e):
             t = normalize_host(target.value or "")
             if not t:
@@ -448,12 +451,12 @@ def main(page: ft.Page):
             status.value = "جارٍ الفحص..."
             page.update()
             await on_run(t, status, progress)
- 
+
         body(header(title),
             panel(target, status, progress,
                  ft.ElevatedButton("ابدأ الفحص", on_click=run, color=BG, bgcolor=GREEN)),
             ft.TextButton("رجوع", on_click=lambda e: dashboard(), style=ft.ButtonStyle(color=GREEN)))
- 
+
     def show_report(tool, target, summary, lines, risk_overall):
         text = "\n".join(lines)
         save_scan(session["user"], tool, target, summary, text, risk_overall)
@@ -468,7 +471,7 @@ def main(page: ft.Page):
                                   on_click=lambda e: page.set_clipboard(text),
                                   color=BG, bgcolor=GREEN)),
             ft.TextButton("رجوع للوحة التحكم", on_click=lambda e: dashboard(), style=ft.ButtonStyle(color=GREEN)))
- 
+
     # ----- أداة فحص المنافذ -----
     def tool_ports():
         async def run(t, status, progress):
@@ -483,9 +486,9 @@ def main(page: ft.Page):
                     f"الخطورة: {risk_for_port(r['port'])}" for r in results]
             overall = "عالٍ" if any(risk_for_port(r["port"]) == "عالٍ" for r in results) else "متوسط"
             show_report("فحص المنافذ", t, f"تم العثور على {len(results)} منفذ مفتوح.", lines, overall)
- 
+
         target_input_screen("فحص المنافذ المفتوحة", run)
- 
+
     # ----- أداة فحص رؤوس HTTP -----
     def tool_headers():
         async def run(t, status, progress):
@@ -502,9 +505,9 @@ def main(page: ft.Page):
             lines = [f"[{f['risk']}] {f['item']} — {f['desc']}" for f in findings]
             overall = "عالٍ" if any(f["risk"] == "عالٍ" for f in findings) else "متوسط"
             show_report("فحص رؤوس HTTP", t, f"تم رصد {len(findings)} ملاحظة أمنية.", lines, overall)
- 
+
         target_input_screen("فحص رؤوس أمان HTTP", run)
- 
+
     # ----- أداة فحص TLS -----
     def tool_tls():
         async def run(t, status, progress):
@@ -522,9 +525,9 @@ def main(page: ft.Page):
             overall = "عالٍ" if any(f["risk"] == "عالٍ" for f in findings) else \
                      ("متوسط" if findings else "لا توجد ملاحظات")
             show_report("فحص شهادة TLS", t, f"تم تحليل الشهادة، {len(findings)} ملاحظة.", lines, overall)
- 
+
         target_input_screen("فحص شهادة TLS/SSL", run)
- 
+
     # ----- أداة فحص DNS -----
     def tool_dns():
         async def run(t, status, progress):
@@ -540,9 +543,9 @@ def main(page: ft.Page):
             if info.get("aliases"):
                 lines.append(f"أسماء بديلة: {', '.join(info['aliases'])}")
             show_report("فحص DNS", t, "تم استخراج معلومات DNS العامة.", lines, "لا توجد ملاحظات")
- 
+
         target_input_screen("فحص DNS", run)
- 
+
     # ----- أداة فحص المسارات الحساسة -----
     def tool_paths():
         async def run(t, status, progress):
@@ -556,9 +559,9 @@ def main(page: ft.Page):
             lines = [f"[{r['risk']}] {r['path']} متاح (رمز الاستجابة {r['status']})" for r in results]
             overall = "عالٍ" if any(r["risk"] == "عالٍ" for r in results) else "متوسط"
             show_report("فحص المسارات الحساسة", t, f"تم العثور على {len(results)} مسار مكشوف.", lines, overall)
- 
+
         target_input_screen("فحص مسارات حساسة مكشوفة", run)
- 
+
     # ----- سجل التقارير -----
     def reports_screen():
         rows = list_scans(session["user"])
@@ -576,9 +579,8 @@ def main(page: ft.Page):
                 ))
         body(header("سجل التقارير"), *items,
             ft.TextButton("رجوع للوحة التحكم", on_click=lambda e: dashboard(), style=ft.ButtonStyle(color=GREEN)))
- 
+
     splash()
- 
- 
+
+
 (getattr(ft, "run", None) or ft.app)(main)
- 
